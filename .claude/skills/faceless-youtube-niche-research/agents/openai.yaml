@@ -1,0 +1,4 @@
+interface:
+  display_name: "Faceless YouTube Niche Research"
+  short_description: "Evidence-based faceless YouTube niche research"
+  default_prompt: "Use $faceless-youtube-niche-research to find current faceless YouTube niche opportunities for my target language and format."
