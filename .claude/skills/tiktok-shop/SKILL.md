@@ -74,6 +74,14 @@ Numbers come from the connected account or a Seller Center export or screenshot.
 
 ## Connections
 
+- **TikTok Shop for Seller** (official, preferred): custom connector
+  `https://open-api.tiktokglobalshop.com/mcp-merchant`, sign-in through Seller Center. Source:
+  https://github.com/tiktok/tiktok-shop-plugins. Reads products, stock, orders, fulfillment status,
+  sales and campaign eligibility. It changes nothing: the person makes price, stock, listing and
+  fulfillment changes in Seller Center, so give them exact text and steps to follow. TikTok's seller
+  terms (Seller University id 3443508088129300) require a business-type AI plan that bars training on
+  the data; raise this before connecting. Some guides say access is still limited to invited shops.
+- Never take a Seller Center password or login code, and never ask to be added as a staff user.
 - **AfterShip Channels for TikTok Shop** (connector directory): listings, orders, performance,
   creator search and outreach drafts. Third party; check its price and the access it asks for. It is
   built to sync products from a store such as Shopify, so confirm it suits a TikTok-only shop.
