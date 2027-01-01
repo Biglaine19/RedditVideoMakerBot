@@ -1,0 +1,39 @@
+# Sends due posts from autopost/queue. Off until the repository variable AUTOPOST_ENABLED is "true".
+name: autopost
+
+on:
+  schedule:
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: autopost
+  cancel-in-progress: false
+
+jobs:
+  post:
+    if: vars.AUTOPOST_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      RUN: ${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Reserve due posts
+        id: claim
+        # The reservation is pushed before anything is sent. If the push fails, nothing is posted.
+        run: bash autopost/ci.sh claim
+      - name: Send
+        if: steps.claim.outputs.count != '0'
+        env:
+          AUTOPOST_TOKENS: ${{ secrets.AUTOPOST_TOKENS }}
+        run: python -m autopost send "$RUN"
+      - name: Save results
+        if: always() && steps.claim.outputs.count != '0' && steps.claim.outcome == 'success'
+        run: bash autopost/ci.sh save

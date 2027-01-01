@@ -243,3 +243,6 @@ video_creation/data/videos.json
 video_creation/data/envvars.txt
 
 config.toml
+
+# Unposted videos stay out of a public repository unless added with git add -f
+autopost/queue/
