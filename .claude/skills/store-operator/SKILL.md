@@ -30,6 +30,9 @@ stage; this one decides what is next, does it, and keeps the record.
 | 6 | Test | tracking-qa, scale-or-stop | The approved cap is spent or a stop rule fired |
 | 7 | Run | fulfillment-control, returns-desk, retention-flows | Daily check below |
 
+Selling through TikTok Shop instead of a Shopify store: use the tiktok-shop skill for stages 3 to 7.
+Its supply rules are stricter, and per-order supplier dropshipping may not be allowed there.
+
 Do not skip stage 2 or 3. If the numbers fail, say so and go back to stage 1.
 
 ## Needs a yes every time
