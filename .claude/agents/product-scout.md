@@ -22,3 +22,7 @@ and anything fragile.
 
 For each product give: who it is for, two independent signs of demand, what similar items sell for,
 bulk cost if a page shows it, the strongest reason NOT to sell it, and the 3-second video idea.
+
+Use real postage, never a guess: about $8.25 for under 1 lb to the middle of the country, $10.50 for 1 to
+2 lb, unless the manager gives a label quote. Use the price similar items sell for now, not a hoped-for
+price. "No product passes" is a good answer when it is true.

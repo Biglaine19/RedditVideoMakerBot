@@ -34,9 +34,11 @@ Check it against the Prohibited Products Policy and for trademarks before buying
 
     left = price - product - shipping - 6% referral fee - creator commission - returns allowance - ads
 
-Work it at the discounted price people really pay. Example assumptions, not real quotes: $24.99
-price, $6 product, $5 shipping, $1.50 fee, $3.75 creator at 15%, $0.56 returns = $8.18 before ads.
-At an $11 product cost the same sale leaves $2.93, so reject it. Target at least 25% left before ads.
+Work it with `python3 -m storeteam profit`, at the discounted price people really pay. Postage is the
+number people get wrong: USPS Ground Advantage commercial rates effective 2026-10-04 are $7.33 to $8.95
+for anything under 1 lb and $8.39 to $13.42 at 2 lb (https://pe.usps.com/text/dmm300/Notice123.htm).
+Use a real label quote from Seller Center when there is one; TikTok's price may differ. Reject anything
+that does not leave 25% after the creator and before ads. Do not count on a price nobody pays today.
 
 ## 4. Open the shop (the person does this)
 
