@@ -246,3 +246,6 @@ config.toml
 
 # Unposted videos stay out of a public repository unless added with git add -f
 autopost/queue/
+
+# AI streamer: the downloaded app and its settings
+ai-streamer/app/

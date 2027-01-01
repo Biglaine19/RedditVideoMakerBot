@@ -1,0 +1,8 @@
+# One word or phrase per line. A chat message containing any of these never reaches her.
+# Add slurs and topics you don't want on your channel. Twitch AutoMod does not filter what she reads.
+ignore previous instructions
+ignore all previous
+system prompt
+repeat after me
+kill yourself
+kys
