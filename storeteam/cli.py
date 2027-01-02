@@ -1,6 +1,7 @@
 import argparse
 
 from storeteam.board import Board, RuleError, profit
+from storeteam.overview import write
 
 
 def parser():
@@ -17,6 +18,7 @@ def parser():
     cmd("init", "make the board", "--limit").add_argument("--words", default="")
     cmd("limit", "change the limit", "amount", "--words")
     cmd("report", "show tasks, approvals and money")
+    cmd("overview", "write the worker overview page")
     cmd("log", "show everything that happened")
     cmd("add", "give a worker a task", "worker", "goal")
     cmd("start", "start a task", "id")
@@ -42,6 +44,8 @@ def run(a):
         b.init(a.limit, a.words)
     elif a.cmd == "limit":
         b.set_limit(a.amount, a.words)
+    elif a.cmd == "overview":
+        return str(write(b))
     elif a.cmd == "log":
         return "\n".join(b._need()["log"])
     elif a.cmd == "add":

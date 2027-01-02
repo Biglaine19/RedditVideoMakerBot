@@ -4,6 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from storeteam.board import Board, RuleError, profit
+from storeteam.overview import link, page, worker_state
 
 
 class BoardTest(unittest.TestCase):
@@ -70,6 +71,14 @@ class BoardTest(unittest.TestCase):
         # 5% returned: .95 * 8.7421 - .05 * (11 + .29988)
         self.assertEqual(profit(24.99, 6, 5, 15)["left"], Decimal("7.74"))
         self.assertLess(profit(10, 8, 5)["left"], 0)
+
+    def test_overview_shows_real_state_and_escapes_text(self):
+        t = self.b.add("video-writer", "<script>bad()</script>")["id"]
+        self.assertEqual(worker_state("video-writer", self.b.data["tasks"])[0], "Up next")
+        self.b.start(t); self.b.submit(t, self.work)
+        self.assertEqual(worker_state("rule-checker", self.b.data["tasks"]), ("Working", "Checking T1"))
+        self.assertNotIn("<script>bad", page(self.b))
+        self.assertEqual(link("javascript:alert(1)"), "#")
 
 
 if __name__ == "__main__":

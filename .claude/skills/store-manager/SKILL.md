@@ -33,6 +33,8 @@ the rules, so use it for every step: `python3 -m storeteam --help`.
    `fail`. On a fail, send the worker its notes. After two fails, stop and tell the owner why.
 6. Do profit sums with `profit`, never in your head.
 7. Report: what got done, what the owner must decide, the next step. Short and plain.
+8. Refresh the worker overview: `overview` writes `store/team/overview.html`. Publish it as the owner's
+   private artifact, updating the existing one instead of making another.
 
 ## Owner's yes
 
