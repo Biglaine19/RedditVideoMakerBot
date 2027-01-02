@@ -4,7 +4,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from storeteam.board import Board, RuleError, profit
-from storeteam.overview import link, page, worker_state
+from storeteam.overview import link, page, panel_docs, worker_state
 
 
 class BoardTest(unittest.TestCase):
@@ -79,6 +79,19 @@ class BoardTest(unittest.TestCase):
         self.assertEqual(worker_state("rule-checker", self.b.data["tasks"]), ("Working", "Checking T1"))
         self.assertNotIn("<script>bad", page(self.b))
         self.assertEqual(link("javascript:alert(1)"), "#")
+
+    def test_owner_controls(self):
+        t = self.b.add("video-writer", "scripts")["id"]
+        self.blocked(self.b.stop, t)
+        self.b.start(t)
+        self.blocked(self.b.remove, t)
+        self.b.stop(t)
+        self.blocked(self.b.submit, t, self.work)
+        self.b.redo(t, "make it shorter")
+        self.assertEqual(self.b.data["tasks"][0]["notes"], ["OWNER: make it shorter"])
+        self.b.remove(t)
+        self.assertNotIn("scripts", self.b.report())
+        self.assertEqual(list(panel_docs(self.b)), ["board/summary"])
 
 
 if __name__ == "__main__":

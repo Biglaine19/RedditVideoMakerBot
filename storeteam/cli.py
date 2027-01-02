@@ -1,7 +1,7 @@
 import argparse
 
 from storeteam.board import Board, RuleError, profit
-from storeteam.overview import write
+from storeteam.overview import panel_docs, write
 
 
 def parser():
@@ -25,6 +25,10 @@ def parser():
     cmd("submit", "send work to the checker", "id", "file")
     cmd("pass", "checker accepts work", "id", "--note")
     cmd("fail", "checker sends work back", "id", "--note")
+    cmd("stop", "owner stops a task", "id")
+    cmd("redo", "owner sends a task back", "id").add_argument("--note", default="")
+    cmd("remove", "owner hides a task", "id")
+    cmd("panel", "write the control panel's data files")
     cmd("ask", "ask the owner", "kind", "action").add_argument("--amount", default=0)
     cmd("approve", "record the owner's yes", "id", "--words")
     cmd("refuse", "record the owner's no", "id")
@@ -46,6 +50,10 @@ def run(a):
         b.set_limit(a.amount, a.words)
     elif a.cmd == "overview":
         return str(write(b))
+    elif a.cmd == "panel":
+        return "\n".join(panel_docs(b))
+    elif a.cmd == "redo":
+        b.redo(a.id, a.note)
     elif a.cmd == "log":
         return "\n".join(b._need()["log"])
     elif a.cmd == "add":
@@ -60,7 +68,7 @@ def run(a):
         return b.ask(a.kind, a.action, a.amount)["id"]
     elif a.cmd == "approve":
         b.approve(a.id, a.words)
-    elif a.cmd in ("refuse", "use"):
+    elif a.cmd in ("refuse", "use", "stop", "remove"):
         getattr(b, a.cmd)(a.id)
     else:
         return b.report()

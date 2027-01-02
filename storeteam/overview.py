@@ -2,6 +2,7 @@
 import json
 from decimal import Decimal
 from html import escape
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from storeteam.board import CHECKER, WORKERS, now
@@ -9,7 +10,7 @@ from storeteam.board import CHECKER, WORKERS, now
 JOBS = {"product-scout": "Finds products and rules out bad ones", "listing-writer": "Writes product pages",
         "video-writer": "Writes TikTok scripts", "creator-scout": "Finds creators to work with",
         "order-watcher": "Watches orders, returns and stock", CHECKER: "Looks for mistakes in everyone's work"}
-STATES = {"working": "Working", "review": "Being checked", "todo": "Up next", "done": "Finished"}
+STATES = {"working": "Working", "review": "Being checked", "todo": "Up next", "done": "Finished", "stopped": "Stopped"}
 
 CSS = """
 :root{color-scheme:light dark;--bg:light-dark(#fff3dc,#2a0b12);--ink:light-dark(#2a0b12,#fff3dc);--card:light-dark(#fff,#421620);--red:#c92c10;--sun:#ffb81c;--dark:#2a0b12}
@@ -34,7 +35,7 @@ def worker_state(name, tasks):
         return ("Working", f"Checking {waiting[0]['id']}") if waiting else (
             ("Ready", f"{checks} check{'s' * (checks != 1)} done") if checks else ("Waiting", "Nothing to check yet"))
     mine = [t for t in tasks if t["worker"] == name]
-    for status in ("working", "review", "todo"):
+    for status in ("working", "review", "todo", "stopped"):
         for t in mine:
             if t["status"] == status:
                 return STATES[status], t["goal"]
@@ -48,7 +49,7 @@ def link(url):
 
 def page(board, shop="EPIC"):
     data = board._need()
-    tasks = data["tasks"]
+    tasks = [t for t in data["tasks"] if t["status"] != "removed"]
     cards = ""
     for name in (*WORKERS, CHECKER):
         state, text = worker_state(name, tasks)
@@ -93,3 +94,24 @@ def write(board):
     out = board.folder / "overview.html"
     out.write_text(html, "utf-8")
     return out
+
+
+def panel_docs(board):
+    """What the control panel's database should hold, one JSON file per document."""
+    data = board._need()
+    out = board.folder / "panel"
+    docs = {"board/summary": {"limit": data["limit"], "spent": f"{board.spent():.2f}", "updated": now(),
+                              "guess": "not confirmed" in data["limit_set_by"],
+                              "waiting": sum(a["status"] == "waiting" for a in data["approvals"])}}
+    for t in data["tasks"]:
+        if t["status"] == "removed":
+            continue
+        docs[f"tasks/{t['id']}"] = {"worker": t["worker"], "goal": t["goal"], "status": t["status"],
+                                    "note": t["notes"][-1] if t["notes"] else "", "has": bool(t["file"])}
+        if t["file"]:
+            docs[f"results/{t['id']}"] = {"text": Path(t["file"]).read_text("utf-8")}
+    for name, doc in docs.items():
+        path = out / f"{name}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(doc), "utf-8")
+    return docs

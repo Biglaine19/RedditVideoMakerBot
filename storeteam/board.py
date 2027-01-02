@@ -1,6 +1,7 @@
 """The rules of the team. Every command goes through here, so no worker can skip a step.
 
 Task:     todo -> working -> review -> done   (review can send it back to todo)
+          the owner can stop, redo or remove a task
 Approval: waiting -> approved -> used         (or refused)
 """
 import json
@@ -141,6 +142,30 @@ class Board:
         task["notes"].append(f"{'PASS' if passed else 'FAIL'}: {note.strip()}")
         self.save()
 
+    # The owner's controls
+    def _from(self, task_id, before, after):
+        task = self._find("tasks", task_id)
+        if task["status"] not in before:
+            raise RuleError(f"{task_id} is '{task['status']}', it must be {' or '.join(before)}")
+        task["status"] = after
+        self._log(f"{task_id} is now {after}, asked by the owner")
+        return task
+
+    def stop(self, task_id):
+        self._from(task_id, ("working", "review"), "stopped")
+        self.save()
+
+    def redo(self, task_id, note=""):
+        task = self._from(task_id, ("done", "stopped"), "todo")
+        if note.strip():
+            task["notes"].append(f"OWNER: {note.strip()}")
+        self.save()
+
+    def remove(self, task_id):
+        """Hide a task. It stays on the board so ids and history never change."""
+        self._from(task_id, ("todo", "done", "stopped"), "removed")
+        self.save()
+
     # Approvals
     def spent(self):
         return sum((Decimal(a["amount"]) for a in self._need()["approvals"] if a["status"] == "used"), Decimal(0))
@@ -211,6 +236,8 @@ class Board:
         lines += [f"  {a['id']}  {a['kind']}  ${a['amount']}  {a['action']}" for a in waiting] or ["  nothing"]
         lines += ["", "TASKS"]
         for t in data["tasks"]:
+            if t["status"] == "removed":
+                continue
             lines.append(f"  {t['id']}  {t['status']:<8} {t['worker']:<15} {t['goal'][:80]}")
             if t["notes"]:
                 lines.append(f"      {t['notes'][-1][:200]}")

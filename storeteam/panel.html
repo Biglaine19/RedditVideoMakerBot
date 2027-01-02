@@ -1,0 +1,116 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>EPIC worker control</title>
+<meta name="claude:search" content="Control panel for a shop's team of AI workers. Lists every worker by job with the tasks under it. Buttons start, stop, redo or remove a task, give a worker a new one, and open finished work. Red header, rounded rows, live updates. Also known as an agent manager or task board.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff3dc,#2a0b12);--ink:light-dark(#2a0b12,#fff3dc);--card:light-dark(#fff,#421620);--line:light-dark(#e6d3b0,#6b2f3b);--red:#c92c10;--sun:#ffb81c;--dark:#2a0b12}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip;overflow-wrap:anywhere}
+header,main,footer{padding:clamp(20px,4vw,40px) max(4vw,16px)}header{background:var(--red);color:#fff}
+h1,h2,h3{margin:0;line-height:1.1}h1{font-size:clamp(32px,6vw,48px);font-weight:800}h2{font-size:24px;font-weight:800}p{margin:4px 0;max-width:68ch}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}header .row{margin-top:18px}
+button{font:700 16px/1.2 "Hanken Grotesk",system-ui,sans-serif;min-height:44px;padding:8px 18px;border:2px solid currentColor;border-radius:99px;background:none;color:inherit;cursor:pointer}
+button.main,button[aria-pressed=true]{background:var(--sun);border-color:var(--sun);color:var(--dark)}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+#note{background:var(--dark);color:#fff;padding:12px max(4vw,16px);position:sticky;top:0;z-index:2}
+section{background:var(--card);border-radius:16px;padding:18px;margin-bottom:14px}
+.head{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:start}
+.task{border-top:1px solid var(--line);padding:14px 0 4px;margin-top:14px}.task p:first-of-type{font-weight:700}
+.state{display:inline-block;border-radius:99px;padding:2px 12px;font-size:14px;font-weight:700;border:2px solid currentColor}
+.working .state,.review .state{background:var(--sun);border-color:var(--sun);color:var(--dark)}
+small{font-size:14px}.asked{font-weight:700;margin-top:8px}.task .row{margin-top:10px}
+dialog{width:min(760px,calc(100vw - 24px));max-height:88vh;border:0;border-radius:16px;padding:20px;background:var(--card);color:var(--ink);overflow:auto}dialog::backdrop{background:#2a0b12cc}
+textarea{width:100%;min-height:130px;font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;padding:12px;border:2px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);margin:12px 0}
+#doc{margin:12px 0}#doc table{border-collapse:collapse;display:block;overflow-x:auto;font-size:14px}#doc td,#doc th{border:1px solid var(--line);padding:6px 8px;text-align:left;min-width:90px;vertical-align:top}#doc h1,#doc h2,#doc h3{font-size:20px;margin:18px 0 6px}#doc pre{white-space:pre-wrap}#doc a{color:inherit}
+</style></head><body>
+<div id="note" role="status" hidden></div>
+<header><h1>EPIC worker control</h1><p id="sum">Loading your workers…</p>
+<div class="row"><button class="main" id="runall">Run everything waiting</button><button id="stopall">Stop all workers</button></div></header>
+<main><div class="row" id="filters" style="margin-bottom:16px"></div><div id="jobs"></div></main>
+<footer><h2>Money and decisions</h2><p id="money"></p><p>Say yes to spending, posting or messaging in the chat, never here. Buttons send an instruction to Claude in your chat, which then acts and updates this page.</p></footer>
+<dialog id="ask"><h2 id="askt"></h2><p id="askp"></p><label for="txt" id="askl"></label><textarea id="txt" maxlength="1500"></textarea><div class="row"><button class="main" id="send">Send</button><button id="nosend">Cancel</button></div></dialog>
+<dialog id="view"><div class="row"><h2 id="viewt" style="flex:1"></h2><button id="close">Close</button></div><div id="doc"></div></dialog>
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script><script src="https://cdn.jsdelivr.net/npm/dompurify@3.5.0/dist/purify.min.js"></script>
+<script>{
+const $=i=>document.getElementById(i);
+const JOBS=[["product-scout","Product scout","Finds products and rules out bad ones"],["listing-writer","Listing writer","Writes product pages"],["video-writer","Video writer","Writes TikTok scripts"],["creator-scout","Creator scout","Finds creators to work with"],["order-watcher","Order watcher","Watches orders, returns and stock"]];
+const STATE={todo:"Waiting",working:"Working",review:"Being checked",done:"Finished",stopped:"Stopped"};
+const FILTERS=[["all","All tasks",()=>1],["on","Working",t=>/working|review/.test(t.status)],["wait","Waiting",t=>/todo|stopped/.test(t.status)],["done","Finished",t=>t.status=="done"]];
+// Which buttons each state gets: [action, label, needs a second tap]
+const ACTS={todo:[["start","Start"],["remove","Remove",1]],working:[["stop","Stop",1]],review:[["stop","Stop",1]],done:[["redo","Redo with changes"],["remove","Remove",1]],stopped:[["start","Start again"],["remove","Remove",1]]};
+const SAY={start:"Start",stop:"Stop",remove:"Remove",redo:"Redo",add:"New task",runall:"Run everything waiting",stopall:"Stop all workers"};
+let db=null,cm=null,thread=null,tasks=[],orders=[],sum={},ready=false,filter="all",armed="",timer=0,onSend=null;
+const el=(tag,props={},...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids.filter(k=>k!=null));return e};
+const note=(t,keep)=>{$("note").textContent=t;$("note").hidden=!t;clearTimeout(note.t);if(t&&!keep)note.t=setTimeout(()=>note(""),9000)};
+const num=t=>+String(t.id).slice(1);
+
+async function order(action,task,worker,text,from){
+  if(!db)return note("This page isn't connected. Open it in Claude while signed in.");
+  const say=[SAY[action]+(task?" "+task:"")+(worker?" for "+worker:"")+".",text].filter(Boolean).join(" ");
+  const sent=(async()=>{
+    if(!cm)return false;
+    try{const msg="Worker control: "+say;
+      const r=await cm.sendToClaude(thread?{threadId:thread,text:msg}:{anchor:await cm.anchorFor(from),text:msg});
+      thread=r.threadId;return true}catch(e){return false}})();
+  let saved=true;
+  try{await db.collection("orders").add({action,task:task||"",worker:worker||"",text:text||"",status:"new",at:new Date().toISOString()})}catch(e){saved=false}
+  const ok=await sent;
+  note(ok?"Sent to Claude: "+say:saved?"Saved, but Claude wasn't reached. Type \"check my panel\" in your chat.":"That didn't go through. Please try again.",!ok);
+}
+function tap(key,sure,button,run){
+  if(sure&&armed!==key){armed=key;clearTimeout(timer);timer=setTimeout(()=>{armed="";draw()},5000);const label=button.textContent;button.textContent="Tap again to "+label.toLowerCase();return}
+  armed="";button.disabled=true;run();
+}
+function ask(title,hint,label,send){$("askt").textContent=title;$("askp").textContent=hint;$("askl").textContent=label;$("txt").value="";onSend=send;$("ask").showModal();$("txt").focus()}
+async function open(t){
+  $("viewt").textContent=t.goal;$("doc").textContent="Loading…";$("view").showModal();
+  try{const s=await db.doc("results/"+t.id).get();const text=s.exists?String(s.data().text):"This work hasn't been added to the page yet.";
+    if(window.marked&&window.DOMPurify){$("doc").innerHTML=DOMPurify.sanitize(marked.parse(text),{FORBID_TAGS:["style","form","button","textarea","select","img"],FORBID_ATTR:["style","color","bgcolor"]})}
+    else $("doc").replaceChildren(el("pre",{textContent:text}));
+  }catch(e){$("doc").textContent="Couldn't load this. Close it and try again."}
+}
+function row(t){
+  const wait=orders.find(o=>o.task===t.id),box=el("div",{className:"task "+t.status});
+  box.append(el("span",{className:"state",textContent:STATE[t.status]||t.status}),el("p",{textContent:t.goal}));
+  if(t.note)box.append(el("small",{textContent:t.note}));
+  const bar=el("div",{className:"row"});
+  if(t.has)bar.append(el("button",{className:"main",textContent:"Read the work",onclick:()=>open(t)}));
+  for(const [a,label,sure] of ACTS[t.status]||[]){
+    const b=el("button",{textContent:label,disabled:!!wait});
+    b.onclick=()=>a=="redo"?ask("Redo this task",t.goal,"What should change?",x=>order("redo",t.id,t.worker,x,$("jobs"))):tap(t.id+a,sure,b,()=>order(a,t.id,t.worker,"",$("jobs")));
+    bar.append(b)}
+  box.append(bar);if(wait)box.append(el("p",{className:"asked",textContent:"Asked Claude to "+(SAY[wait.action]||"").toLowerCase()+" this"}));
+  return box}
+function draw(){
+  const want=FILTERS.find(f=>f[0]==filter)[2];
+  $("filters").replaceChildren(...FILTERS.map(([k,l,f])=>{const b=el("button",{textContent:l+" "+tasks.filter(f).length,onclick:()=>{filter=k;draw()}});b.setAttribute("aria-pressed",k==filter);return b}));
+  const live=tasks.filter(t=>/working|review/.test(t.status)).length,todo=tasks.filter(t=>t.status=="todo").length;
+  if(ready){$("sum").textContent=`${live} running, ${todo} waiting, ${tasks.filter(t=>t.status=="done").length} finished`;
+    $("money").textContent=sum.limit?`$${sum.spent} spent of a $${sum.limit} limit${sum.guess?" (a guess until you confirm it)":""}. ${sum.waiting||0} waiting for your yes.`:""}
+  $("runall").disabled=!todo||orders.some(o=>o.action=="runall");$("stopall").disabled=!live||orders.some(o=>o.action=="stopall");
+  $("jobs").replaceChildren(...JOBS.map(([id,name,job])=>{
+    const mine=tasks.filter(t=>t.worker==id&&want(t)).sort((a,b)=>num(b)-num(a)),asked=orders.filter(o=>o.action=="add"&&o.worker==id);
+    if(filter!="all"&&!mine.length)return"";
+    const s=el("section",{},el("div",{className:"head"},el("div",{},el("h2",{textContent:name}),el("p",{textContent:job})),
+      el("button",{textContent:"Give a task",onclick:()=>ask("New task: "+name,job+".","What should this worker do?",x=>order("add","",id,x,$("jobs")))})));
+    s.append(...asked.map(o=>el("p",{className:"asked",textContent:"Asked for: "+o.text})),...mine.map(row));
+    if(ready&&!mine.length&&!asked.length)s.append(el("p",{textContent:"No tasks yet."}));return s}),
+    filter=="all"?el("section",{},el("h2",{textContent:"Rule checker"}),el("p",{textContent:"Checks every finished task before it counts. It starts by itself, so it has no buttons."}),el("p",{textContent:tasks.filter(t=>t.status=="review").map(t=>"Checking: "+t.goal).join(" · ")||"Nothing to check right now."})):"")
+}
+$("runall").onclick=e=>{e.target.disabled=true;order("runall","","","",$("jobs"))};
+$("stopall").onclick=e=>tap("stopall",1,e.target,()=>{e.target.textContent="Stop all workers";order("stopall","","","",$("jobs"))});
+$("send").onclick=()=>{const x=$("txt").value.trim();if(!x)return $("txt").focus();$("ask").close();onSend(x)};
+$("nosend").onclick=()=>$("ask").close();$("close").onclick=()=>$("view").close();
+draw();
+(async()=>{
+  const use=n=>window.claude?.use?claude.use(n).catch(()=>null):null;
+  use("comments")?.then(c=>cm=c);
+  const slow=setTimeout(()=>{if(!ready)$("sum").textContent="Still can't reach your workers' data."},10000);
+  db=await use("db");if(!db){clearTimeout(slow);$("sum").textContent="Open this page in Claude while signed in to see your workers.";return}
+  const fail=()=>note("Lost the live connection. Close and reopen this page.",1),rows=s=>s.docs.map(d=>({...d.data(),id:d.id}));
+  db.collection("tasks").onSnapshot(s=>{tasks=rows(s);if(!s.metadata.fromCache){ready=true;clearTimeout(slow)}draw()},fail);
+  db.collection("orders").where("status","==","new").onSnapshot(s=>{orders=rows(s);draw()},fail);
+  db.doc("board/summary").onSnapshot(s=>{sum=s.data()||{};draw()},fail);
+})();
+}</script></body></html>

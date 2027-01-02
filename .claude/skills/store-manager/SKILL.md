@@ -36,6 +36,26 @@ the rules, so use it for every step: `python3 -m storeteam --help`.
 8. Refresh the worker overview: `overview` writes `store/team/overview.html`. Publish it as the owner's
    private artifact, updating the existing one instead of making another.
 
+## Control panel
+
+`storeteam/panel.html` is the owner's private control page. It lists workers by job with their tasks.
+`panel` writes its data to `store/team/panel/`; send the changed files to the artifact's database after
+every task change, so the page stays true. The artifact's address is in `store/team/panel.json`.
+
+A button press wakes the chat with a comment starting "Worker control:" and adds a row to the `orders`
+collection. Read the thread, then the orders whose status is `new`, and do each one:
+
+| Order | Do |
+|---|---|
+| start, runall | `redo` first if the task is stopped, then `start` and launch the worker |
+| stop, stopall | Stop the running agent, then `stop` |
+| redo | `redo --note` with the owner's words, `start`, launch the worker with that note |
+| add | `add`, `start`, launch the worker |
+| remove | `remove`, then delete its `tasks` and `results` rows from the page |
+
+Afterwards set the order's status to `done` and reply in the thread in one line. "Check my panel" in the
+chat means the same. A button press never approves spending, publishing or messaging: ask in the chat.
+
 ## Owner's yes
 
 - Spending, publishing, messaging and changing anything live: `ask`, show the owner that exact action
